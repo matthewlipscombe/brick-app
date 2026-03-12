@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lego Builder AI</title>
+    <style>
+        :root {
+            --lego-yellow: #FFD700;
+            --lego-red: #CC0000;
+            --lego-blue: #006DB7;
+            --bg-dark: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-card-hover: #0f3460;
+            --text-primary: #eee;
+            --text-muted: #9aa;
+            --border: #2a3a5c;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        /* ── Header ── */
+        header {
+            background: var(--lego-red);
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.4);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .logo {
+            width: 38px; height: 38px;
+            background: var(--lego-yellow);
+            border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px;
+            box-shadow: 0 2px 0 #b8a000;
+        }
+
+        header h1 { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.3px; }
+        header p  { font-size: 0.78rem; opacity: 0.8; margin-top: 1px; }
+
+        /* ── Container ── */
+        .container { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+
+        /* ── API key ── */
+        .api-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .api-section label { font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
+
+        .api-section input {
+            flex: 1;
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: var(--text-primary);
+            font-family: monospace;
+            font-size: 0.83rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .api-section input:focus { border-color: var(--lego-yellow); }
+
+        /* ── Upload zone ── */
+        .upload-zone {
+            background: var(--bg-card);
+            border: 2px dashed var(--border);
+            border-radius: 14px;
+            padding: 28px 20px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            margin-bottom: 16px;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.drag-over { border-color: var(--lego-yellow); background: var(--bg-card-hover); }
+
+        .upload-zone .icon { font-size: 2.8rem; margin-bottom: 10px; }
+        .upload-zone h2    { font-size: 1rem; margin-bottom: 5px; }
+        .upload-zone p     { color: var(--text-muted); font-size: 0.82rem; }
+        .upload-zone input { display: none; }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .preview-item { position: relative; aspect-ratio: 1; }
+
+        .preview-item img {
+            width: 100%; height: 100%;
+            object-fit: cover;
+            border-radius: 8px;
+            display: block;
+        }
+
+        .preview-item .rm {
+            position: absolute; top: 4px; right: 4px;
+            width: 20px; height: 20px;
+            background: rgba(0,0,0,0.7);
+            border: none; border-radius: 50%;
+            color: #fff; font-size: 13px;
+            cursor: pointer; display: flex;
+            align-items: center; justify-content: center;
+            line-height: 1;
+        }
+
+        /* ── Error ── */
+        .error {
+            display: none;
+            background: rgba(204,0,0,0.18);
+            border: 1px solid var(--lego-red);
+            border-radius: 8px;
+            padding: 11px 14px;
+            color: #ff8080;
+            font-size: 0.84rem;
+            margin-bottom: 14px;
+        }
+        .error.on { display: block; }
+
+        /* ── Analyse btn ── */
+        .btn-analyse {
+            display: block; width: 100%;
+            padding: 15px;
+            background: var(--lego-yellow);
+            color: #111;
+            border: none; border-radius: 12px;
+            font-size: 1rem; font-weight: 700;
+            cursor: pointer;
+            transition: background 0.15s, transform 0.1s;
+            margin-bottom: 20px;
+            box-shadow: 0 3px 0 #b8a000;
+        }
+
+        .btn-analyse:hover:not(:disabled)  { background: #f0cc00; transform: translateY(-1px); }
+        .btn-analyse:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 #b8a000; }
+        .btn-analyse:disabled              { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+
+        /* ── Loading ── */
+        .loading { display: none; text-align: center; padding: 36px 20px; }
+        .loading.on { display: block; }
+
+        .spinner {
+            width: 44px; height: 44px;
+            border: 4px solid var(--border);
+            border-top-color: var(--lego-yellow);
+            border-radius: 50%;
+            animation: spin 0.75s linear infinite;
+            margin: 0 auto 14px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .loading-msg { color: var(--text-muted); font-size: 0.88rem; }
+        .loading-sub { color: var(--text-muted); font-size: 0.75rem; margin-top: 4px; opacity: 0.7; }
+
+        /* ── Analysis summary ── */
+        .analysis-box {
+            display: none;
+            background: var(--bg-card);
+            border-left: 4px solid var(--lego-yellow);
+            border-radius: 0 10px 10px 0;
+            padding: 13px 16px;
+            margin-bottom: 20px;
+            font-size: 0.88rem;
+            line-height: 1.5;
+            color: var(--text-muted);
+        }
+        .analysis-box.on { display: block; }
+        .analysis-box strong { color: var(--lego-yellow); display: block; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+
+        /* ── Suggestions ── */
+        .suggest-section { display: none; }
+        .suggest-section.on { display: block; }
+
+        .suggest-section h2 {
+            font-size: 1.1rem;
+            margin-bottom: 14px;
+            color: var(--lego-yellow);
+            display: flex; align-items: center; gap: 8px;
+        }
+
+        .suggest-grid {
+            display: grid;
+            gap: 12px;
+            grid-template-columns: 1fr;
+        }
+
+        @media (min-width: 560px) { .suggest-grid { grid-template-columns: 1fr 1fr; } }
+
+        .suggest-card {
+            background: var(--bg-card);
+            border: 2px solid var(--border);
+            border-radius: 13px;
+            padding: 15px;
+            cursor: pointer;
+            transition: border-color 0.18s, background 0.18s, transform 0.12s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .suggest-card::before {
+            content: '';
+            position: absolute; top: 0; left: 0; right: 0;
+            height: 3px;
+        }
+
+        .suggest-card:nth-child(1)::before { background: #CC0000; }
+        .suggest-card:nth-child(2)::before { background: #006DB7; }
+        .suggest-card:nth-child(3)::before { background: #FFD700; }
+        .suggest-card:nth-child(4)::before { background: #4CAF50; }
+        .suggest-card:nth-child(5)::before { background: #FF8C00; }
+
+        .suggest-card:hover {
+            border-color: var(--lego-yellow);
+            background: var(--bg-card-hover);
+            transform: translateY(-2px);
+        }
+
+        .suggest-card .badge {
+            display: inline-block;
+            background: rgba(255,215,0,0.12);
+            color: var(--lego-yellow);
+            border-radius: 4px;
+            padding: 2px 7px;
+            font-size: 0.68rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .suggest-card h3 { font-size: 1rem; margin-bottom: 5px; }
+
+        .suggest-card .desc {
+            color: var(--text-muted);
+            font-size: 0.82rem; line-height: 1.45;
+            margin-bottom: 11px;
+        }
+
+        .meta {
+            display: flex; gap: 10px; flex-wrap: wrap;
+            font-size: 0.76rem; color: var(--text-muted);
+        }
+
+        .highlights {
+            margin-top: 9px;
+            padding-left: 14px;
+            color: var(--text-muted);
+            font-size: 0.77rem;
+            line-height: 1.5;
+        }
+
+        .view-btn {
+            display: inline-block;
+            margin-top: 12px;
+            padding: 6px 14px;
+            background: transparent;
+            border: 1px solid var(--lego-yellow);
+            border-radius: 6px;
+            color: var(--lego-yellow);
+            font-size: 0.78rem; font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .suggest-card:hover .view-btn { background: var(--lego-yellow); color: #111; }
+
+        /* ── Modal ── */
+        .modal-bg {
+            display: none;
+            position: fixed; inset: 0;
+            background: rgba(0,0,0,0.82);
+            z-index: 200;
+            overflow-y: auto;
+            padding: 20px 12px;
+        }
+        .modal-bg.on { display: flex; align-items: flex-start; justify-content: center; }
+
+        .modal {
+            background: var(--bg-card);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 680px;
+            margin: auto;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+        }
+
+        .modal-head {
+            background: var(--lego-red);
+            padding: 14px 18px;
+            display: flex; align-items: center; justify-content: space-between;
+        }
+
+        .modal-head h2 { font-size: 1rem; font-weight: 700; }
+
+        .modal-close {
+            background: none; border: none;
+            color: #fff; font-size: 1.4rem;
+            cursor: pointer; line-height: 1; padding: 4px 6px;
+            border-radius: 6px;
+            transition: background 0.15s;
+        }
+        .modal-close:hover { background: rgba(255,255,255,0.15); }
+
+        .modal-body { padding: 20px; }
+
+        /* ── Steps ── */
+        .progress-strip {
+            display: flex; align-items: center;
+            gap: 0; margin-bottom: 20px;
+            overflow-x: auto; padding-bottom: 2px;
+        }
+
+        .prog-dot {
+            width: 11px; height: 11px;
+            border-radius: 50%;
+            background: var(--lego-yellow);
+            flex-shrink: 0;
+        }
+
+        .prog-line {
+            flex: 1; height: 2px;
+            background: var(--border);
+            min-width: 6px; flex-shrink: 0;
+        }
+
+        .step-card {
+            background: var(--bg-dark);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 16px;
+        }
+
+        .step-head {
+            background: rgba(255,215,0,0.08);
+            padding: 12px 15px;
+            display: flex; align-items: flex-start; gap: 12px;
+        }
+
+        .step-num {
+            width: 30px; height: 30px;
+            background: var(--lego-yellow);
+            color: #111;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 700; font-size: 0.85rem;
+            flex-shrink: 0; margin-top: 1px;
+        }
+
+        .step-desc { font-size: 0.88rem; line-height: 1.45; }
+
+        .step-pieces {
+            padding: 8px 15px;
+            display: flex; flex-wrap: wrap; gap: 5px;
+        }
+
+        .ptag {
+            background: rgba(255,255,255,0.06);
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-size: 0.73rem;
+            color: var(--text-muted);
+        }
+
+        .step-diagram { padding: 14px 15px; }
+
+        .step-tip {
+            padding: 6px 15px 12px;
+            font-size: 0.78rem;
+            color: #ffd70099;
+            font-style: italic;
+        }
+
+        /* ── Brick grid ── */
+        .brick-grid {
+            display: inline-block;
+            background: #111;
+            padding: 8px;
+            border-radius: 8px;
+            border: 1px solid #2a2a2a;
+        }
+
+        .brick-row { display: flex; }
+
+        .brick-cell {
+            width: 22px; height: 22px;
+            margin: 1.5px;
+            border-radius: 3px;
+            position: relative;
+        }
+
+        .brick-cell.on {
+            box-shadow: inset 0 -2px 0 rgba(0,0,0,0.35), inset 2px 0 0 rgba(255,255,255,0.12);
+        }
+
+        .brick-cell.on::after {
+            content: '';
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 11px; height: 11px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.18);
+            border: 1.5px solid rgba(0,0,0,0.2);
+        }
+
+        .brick-cell.off { background: transparent !important; }
+
+        .no-diagram { color: var(--text-muted); font-size: 0.8rem; font-style: italic; }
+
+        /* ── Modal inline loading ── */
+        .modal-loading { display: none; text-align: center; padding: 36px; }
+        .modal-loading.on { display: block; }
+
+        /* ── Scrollbar ── */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">🧱</div>
+    <div>
+        <h1>Lego Builder AI</h1>
+        <p>Upload photos of your collection and discover what you can build</p>
+    </div>
+</header>
+
+<div class="container">
+
+    <!-- API key -->
+    <div class="api-section">
+        <label for="apiKey">Claude API Key</label>
+        <input type="password" id="apiKey" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+    </div>
+
+    <!-- Upload -->
+    <div class="upload-zone" id="uploadZone">
+        <div class="icon">📸</div>
+        <h2>Upload Photos of Your Lego Collection</h2>
+        <p>Click to browse, or drag &amp; drop images here. Multiple photos welcome.</p>
+        <input type="file" id="fileInput" accept="image/*" multiple>
+        <div class="preview-grid" id="previewGrid"></div>
+    </div>
+
+    <!-- Error -->
+    <div class="error" id="errorBox"></div>
+
+    <!-- Analyse -->
+    <button class="btn-analyse" id="analyseBtn" disabled>🔍 Analyse My Collection</button>
+
+    <!-- Loading -->
+    <div class="loading" id="loadingBox">
+        <div class="spinner"></div>
+        <div class="loading-msg" id="loadingMsg">Analysing your Lego collection…</div>
+        <div class="loading-sub" id="loadingSub"></div>
+    </div>
+
+    <!-- Analysis summary -->
+    <div class="analysis-box" id="analysisBox">
+        <strong>Pieces Identified</strong>
+        <span id="analysisText"></span>
+    </div>
+
+    <!-- Suggestions -->
+    <div class="suggest-section" id="suggestSection">
+        <h2>🏗️ Build Suggestions</h2>
+        <div class="suggest-grid" id="suggestGrid"></div>
+    </div>
+
+</div>
+
+<!-- Instructions modal -->
+<div class="modal-bg" id="modalBg">
+    <div class="modal">
+        <div class="modal-head">
+            <h2 id="modalTitle">Build Instructions</h2>
+            <button class="modal-close" id="modalClose" title="Close">×</button>
+        </div>
+        <div class="modal-body">
+            <div class="modal-loading" id="modalLoading">
+                <div class="spinner"></div>
+                <div class="loading-msg">Generating step-by-step instructions…</div>
+                <div class="loading-sub">This may take a moment</div>
+            </div>
+            <div id="stepsContent"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ─── State ────────────────────────────────────────────────────────────────────
+const st = {
+    images: [],       // [{file, dataUrl}]
+    analysis: null,   // parsed API response
+    builds: [],       // suggested builds
+};
+
+// ─── DOM refs ─────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const apiKeyInput   = $('apiKey');
+const uploadZone    = $('uploadZone');
+const fileInput     = $('fileInput');
+const previewGrid   = $('previewGrid');
+const analyseBtn    = $('analyseBtn');
+const errorBox      = $('errorBox');
+const loadingBox    = $('loadingBox');
+const loadingMsg    = $('loadingMsg');
+const loadingSub    = $('loadingSub');
+const analysisBox   = $('analysisBox');
+const analysisText  = $('analysisText');
+const suggestSection= $('suggestSection');
+const suggestGrid   = $('suggestGrid');
+const modalBg       = $('modalBg');
+const modalTitle    = $('modalTitle');
+const modalClose    = $('modalClose');
+const modalLoading  = $('modalLoading');
+const stepsContent  = $('stepsContent');
+
+// ─── Restore API key ──────────────────────────────────────────────────────────
+apiKeyInput.value = localStorage.getItem('lego_api_key') || '';
+apiKeyInput.addEventListener('input', () => {
+    localStorage.setItem('lego_api_key', apiKeyInput.value.trim());
+    refreshBtn();
+});
+
+// ─── Upload handling ──────────────────────────────────────────────────────────
+uploadZone.addEventListener('click', e => {
+    if (!e.target.closest('.preview-item') && !e.target.classList.contains('rm')) fileInput.click();
+});
+
+fileInput.addEventListener('change', e => {
+    addFiles(Array.from(e.target.files));
+    fileInput.value = '';
+});
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    addFiles(Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/')));
+});
+
+function addFiles(files) {
+    files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+            st.images.push({ file, dataUrl: ev.target.result });
+            renderPreviews();
+            refreshBtn();
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
+function renderPreviews() {
+    previewGrid.innerHTML = '';
+    st.images.forEach((img, i) => {
+        const div = document.createElement('div');
+        div.className = 'preview-item';
+        const image = document.createElement('img');
+        image.src = img.dataUrl;
+        image.alt = `Photo ${i + 1}`;
+        const btn = document.createElement('button');
+        btn.className = 'rm';
+        btn.textContent = '×';
+        btn.addEventListener('click', e => {
+            e.stopPropagation();
+            st.images.splice(i, 1);
+            renderPreviews();
+            refreshBtn();
+        });
+        div.appendChild(image);
+        div.appendChild(btn);
+        previewGrid.appendChild(div);
+    });
+}
+
+function refreshBtn() {
+    analyseBtn.disabled = st.images.length === 0 || !apiKeyInput.value.trim();
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function showError(msg) {
+    errorBox.textContent = '⚠️ ' + msg;
+    errorBox.classList.add('on');
+}
+function clearError() { errorBox.classList.remove('on'); }
+
+function setLoading(active, msg = '', sub = '') {
+    loadingBox.classList.toggle('on', active);
+    loadingMsg.textContent = msg;
+    loadingSub.textContent = sub;
+    analyseBtn.disabled = active || st.images.length === 0 || !apiKeyInput.value.trim();
+}
+
+function parseDataUrl(dataUrl) {
+    const [header, data] = dataUrl.split(',');
+    const mediaType = header.match(/:(.*?);/)[1];
+    // Anthropic only supports jpg, png, gif, webp
+    const safeType = ['image/jpeg','image/png','image/gif','image/webp'].includes(mediaType)
+        ? mediaType : 'image/jpeg';
+    return { data, mediaType: safeType };
+}
+
+function extractJson(text) {
+    // Try to find the outermost JSON object
+    const start = text.indexOf('{');
+    const end   = text.lastIndexOf('}');
+    if (start === -1 || end === -1) throw new Error('No JSON found in response');
+    return JSON.parse(text.slice(start, end + 1));
+}
+
+// ─── Claude API call ──────────────────────────────────────────────────────────
+async function claude(messages, maxTokens = 2048) {
+    const key = apiKeyInput.value.trim();
+    if (!key) throw new Error('Please enter your Claude API key');
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': key,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-allow-browser': 'true',
+        },
+        body: JSON.stringify({
+            model: 'claude-sonnet-4-20250514',
+            max_tokens: maxTokens,
+            messages,
+        }),
+    });
+
+    if (!res.ok) {
+        let errMsg = `HTTP ${res.status}`;
+        try { const j = await res.json(); errMsg = j.error?.message || errMsg; } catch (_) {}
+        throw new Error(errMsg);
+    }
+
+    const data = await res.json();
+    return data.content[0].text;
+}
+
+// ─── Main flow ────────────────────────────────────────────────────────────────
+analyseBtn.addEventListener('click', async () => {
+    clearError();
+    analysisBox.classList.remove('on');
+    suggestSection.classList.remove('on');
+
+    setLoading(true, 'Scanning your Lego collection…', 'Sending images to Claude AI');
+
+    try {
+        // ── 1. Analyse pieces ──
+        const imageBlocks = st.images.map(img => {
+            const { data, mediaType } = parseDataUrl(img.dataUrl);
+            return { type: 'image', source: { type: 'base64', media_type: mediaType, data } };
+        });
+
+        const analysisPrompt = `You are a Lego expert with encyclopaedic knowledge of Lego parts.
+
+Carefully examine these photos of a Lego collection and identify all the pieces you can see.
+
+Respond with ONLY a raw JSON object (no markdown fences, no extra text) in this exact schema:
+{
+  "summary": "2–3 sentence plain-English overview of what you see",
+  "totalEstimate": 120,
+  "pieces": [
+    { "type": "2x4 brick", "color": "red", "count": 8 },
+    { "type": "1x2 plate", "color": "white", "count": 4 }
+  ]
+}
+
+List every distinct piece type and colour you can identify. Group identical pieces.`;
+
+        const rawAnalysis = await claude([{
+            role: 'user',
+            content: [...imageBlocks, { type: 'text', text: analysisPrompt }]
+        }], 2048);
+
+        st.analysis = extractJson(rawAnalysis);
+
+        analysisBox.classList.add('on');
+        analysisText.textContent = st.analysis.summary +
+            (st.analysis.totalEstimate ? ` (≈${st.analysis.totalEstimate} pieces identified)` : '');
+
+        // ── 2. Get build suggestions ──
+        setLoading(true, 'Thinking up build ideas…', 'Generating 5 themed suggestions');
+
+        const pieceSummary = (st.analysis.pieces || []).slice(0, 30)
+            .map(p => `${p.count}× ${p.color} ${p.type}`).join(', ');
+
+        const suggestPrompt = `You are a creative Lego master builder. Based on the pieces listed, suggest exactly 5 fun themed builds, each achievable in under 30 minutes.
+
+Available pieces: ${pieceSummary}
+
+Respond with ONLY a raw JSON object (no markdown fences) in this exact schema:
+{
+  "builds": [
+    {
+      "id": 1,
+      "title": "Red Racing Car",
+      "theme": "Vehicles",
+      "emoji": "🏎️",
+      "description": "A sleek racing car with a rear spoiler and cockpit.",
+      "pieceCount": 42,
+      "timeEstimate": "20 min",
+      "difficulty": "Easy",
+      "highlights": ["Streamlined body", "Spoiler detail", "Driver seat"]
+    }
+  ]
+}
+
+Make builds varied: vehicles, buildings, animals, space, fantasy, etc. Be realistic — only suggest builds genuinely achievable with the listed pieces.`;
+
+        const rawSuggestions = await claude([{ role: 'user', content: suggestPrompt }], 1800);
+        const parsed = extractJson(rawSuggestions);
+        st.builds = parsed.builds || [];
+        renderSuggestions();
+
+    } catch (err) {
+        console.error(err);
+        showError(err.message || 'Something went wrong. Check your API key and try again.');
+    } finally {
+        setLoading(false);
+    }
+});
+
+// ─── Render suggestions ───────────────────────────────────────────────────────
+function renderSuggestions() {
+    suggestSection.classList.add('on');
+    suggestGrid.innerHTML = '';
+
+    st.builds.forEach(build => {
+        const card = document.createElement('div');
+        card.className = 'suggest-card';
+        card.innerHTML = `
+            <span class="badge">${escHtml(build.theme || 'Build')}</span>
+            <h3>${escHtml((build.emoji || '🧱') + ' ' + build.title)}</h3>
+            <p class="desc">${escHtml(build.description)}</p>
+            <div class="meta">
+                <span>🧩 ${build.pieceCount} pieces</span>
+                <span>⏱️ ${escHtml(build.timeEstimate)}</span>
+                <span>⭐ ${escHtml(build.difficulty)}</span>
+            </div>
+            ${build.highlights && build.highlights.length
+                ? `<ul class="highlights">${build.highlights.map(h => `<li>${escHtml(h)}</li>`).join('')}</ul>`
+                : ''}
+            <button class="view-btn">View Instructions →</button>`;
+        card.addEventListener('click', () => openModal(build));
+        suggestGrid.appendChild(card);
+    });
+}
+
+// ─── Instructions modal ───────────────────────────────────────────────────────
+async function openModal(build) {
+    modalBg.classList.add('on');
+    modalTitle.textContent = (build.emoji || '') + ' ' + build.title;
+    modalLoading.classList.add('on');
+    stepsContent.innerHTML = '';
+
+    try {
+        const pieceSummary = (st.analysis.pieces || []).slice(0, 25)
+            .map(p => `${p.count}× ${p.color} ${p.type}`).join(', ');
+
+        const instructPrompt = `You are a Lego master builder creating step-by-step assembly instructions.
+
+Build: "${build.title}" — ${build.description}
+Available pieces: ${pieceSummary}
+
+Create 6–8 clear, achievable steps. Respond with ONLY a raw JSON object (no markdown fences) in this exact schema:
+{
+  "title": "${build.title}",
+  "steps": [
+    {
+      "number": 1,
+      "description": "Lay the foundation. Place two red 2×4 bricks side by side to form the car chassis.",
+      "pieces": ["2×4 red brick ×2"],
+      "diagram": {
+        "grid": [
+          [{"c":"#CC0000","on":true},{"c":"#CC0000","on":true},{"c":"#CC0000","on":true},{"c":"#CC0000","on":true}],
+          [{"c":"#CC0000","on":true},{"c":"#CC0000","on":true},{"c":"#CC0000","on":true},{"c":"#CC0000","on":true}]
+        ]
+      },
+      "tip": "Align the bricks flush — this is the reference for everything above."
+    }
+  ]
+}
+
+diagram.grid rules:
+• Each cell: "c" = CSS hex colour, "on" = true (filled brick) or false (empty space)
+• Grid max 10 cols × 8 rows; show only the pieces added IN THIS STEP (top-down view)
+• Lego colour hex: red=#CC0000, blue=#006DB7, yellow=#FFD700, white=#FFFFFF, black=#1a1a1a, green=#3a7d44, orange=#FF8C00, grey=#888888, tan=#D2B48C, dark-grey=#555555, lime=#9BC400, purple=#6B2D8B, medium-blue=#5A93DB, brown=#7B3F00
+• Keep tips practical and encouraging`;
+
+        const rawSteps = await claude([{ role: 'user', content: instructPrompt }], 3500);
+        const instructions = extractJson(rawSteps);
+        renderSteps(instructions);
+
+    } catch (err) {
+        console.error(err);
+        stepsContent.innerHTML = `<p style="color:#ff8080;padding:10px">Error: ${escHtml(err.message)}</p>`;
+    } finally {
+        modalLoading.classList.remove('on');
+    }
+}
+
+function renderSteps(instructions) {
+    const steps = instructions.steps || [];
+    if (!steps.length) {
+        stepsContent.innerHTML = '<p style="color:var(--text-muted)">No steps returned.</p>';
+        return;
+    }
+
+    // Progress strip
+    let html = '<div class="progress-strip">';
+    steps.forEach((_, i) => {
+        if (i > 0) html += '<div class="prog-line"></div>';
+        html += '<div class="prog-dot"></div>';
+    });
+    html += '</div>';
+
+    steps.forEach(step => {
+        html += `
+        <div class="step-card">
+            <div class="step-head">
+                <div class="step-num">${step.number}</div>
+                <div class="step-desc">${escHtml(step.description)}</div>
+            </div>`;
+
+        if (step.pieces && step.pieces.length) {
+            html += `<div class="step-pieces">
+                ${step.pieces.map(p => `<span class="ptag">🧩 ${escHtml(p)}</span>`).join('')}
+            </div>`;
+        }
+
+        html += `<div class="step-diagram">${buildDiagram(step.diagram)}</div>`;
+
+        if (step.tip) {
+            html += `<div class="step-tip">💡 ${escHtml(step.tip)}</div>`;
+        }
+
+        html += '</div>';
+    });
+
+    stepsContent.innerHTML = html;
+}
+
+function buildDiagram(diagram) {
+    if (!diagram || !Array.isArray(diagram.grid) || !diagram.grid.length) {
+        return '<p class="no-diagram">No diagram for this step</p>';
+    }
+
+    let html = '<div class="brick-grid">';
+    diagram.grid.forEach(row => {
+        if (!Array.isArray(row)) return;
+        html += '<div class="brick-row">';
+        row.forEach(cell => {
+            if (cell && cell.on) {
+                const color = sanitiseColor(cell.c || '#888888');
+                const dark  = darken(color, 30);
+                html += `<div class="brick-cell on" style="background:${color};box-shadow:inset 0 -3px 0 ${dark},inset 2px 0 0 rgba(255,255,255,0.13)"></div>`;
+            } else {
+                html += '<div class="brick-cell off"></div>';
+            }
+        });
+        html += '</div>';
+    });
+    html += '</div>';
+    return html;
+}
+
+// ─── Colour helpers ───────────────────────────────────────────────────────────
+function sanitiseColor(c) {
+    if (/^#[0-9a-fA-F]{3,8}$/.test(c)) return c;
+    if (/^rgb/.test(c)) return c;
+    return '#888888';
+}
+
+function darken(hex, amt) {
+    const clean = hex.replace('#', '');
+    if (clean.length !== 6) return '#333333';
+    const r = Math.max(0, parseInt(clean.slice(0,2),16) - amt);
+    const g = Math.max(0, parseInt(clean.slice(2,4),16) - amt);
+    const b = Math.max(0, parseInt(clean.slice(4,6),16) - amt);
+    return '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+}
+
+// ─── XSS-safe text ────────────────────────────────────────────────────────────
+function escHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g,'&amp;')
+        .replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;');
+}
+
+// ─── Modal close ──────────────────────────────────────────────────────────────
+modalClose.addEventListener('click', () => modalBg.classList.remove('on'));
+modalBg.addEventListener('click', e => { if (e.target === modalBg) modalBg.classList.remove('on'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') modalBg.classList.remove('on'); });
+</script>
+</body>
+</html>
